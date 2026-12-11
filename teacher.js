@@ -45,7 +45,8 @@ async function saveReview(entryId,decision,button){if(!activeStudentDetail)retur
 
 function csvCell(value){let text=String(value??'');if(/^[=+\-@]/.test(text))text="'"+text;return '"'+text.replace(/"/g,'""')+'"'}
 function exportFilePart(value){return String(value||'').replace('ม.','M').replace(/[\\/:*?"<>|\s]+/g,'-').replace(/^-+|-+$/g,'')}
-function downloadTeacherCsv(result){const rows=[result.headers,...result.rows],csv='\uFEFF'+rows.map(row=>row.map((cell,index)=>csvCell(cell,result.headers[index])).join(',')).join('\r\n'),blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),file=(TYPES[result.type]||{}).file||`${result.type}.csv`,parts=file.split('.'),scope=[result.grade==='all'?'':exportFilePart(result.grade),result.room==='all'?'':exportFilePart(result.room),result.date_from?`from-${result.date_from}`:'',result.date_to?`to-${result.date_to}`:''].filter(Boolean),filename=scope.length?`${parts[0]}-${scope.join('-')}.${parts.slice(1).join('.')}`:file;const a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+function exportCsvLevel(value){const raw=String(value??'').trim().toLowerCase(),level=raw==='district'?'regional':raw;if(!['','school','regional','national','international'].includes(level))throw new Error('ค่า level ไม่รองรับ: '+raw+' กรุณาแก้ระดับผลงานก่อนส่งออก');return level}
+function downloadTeacherCsv(result){const levelColumn=result.headers.indexOf('level'),normalizedRows=result.rows.map(row=>row.map((cell,index)=>index===levelColumn?exportCsvLevel(cell):cell));const rows=[result.headers,...normalizedRows],csv='\uFEFF'+rows.map(row=>row.map((cell,index)=>csvCell(cell,result.headers[index])).join(',')).join('\r\n'),blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),file=(TYPES[result.type]||{}).file||`${result.type}.csv`,parts=file.split('.'),scope=[result.grade==='all'?'':exportFilePart(result.grade),result.room==='all'?'':exportFilePart(result.room),result.date_from?`from-${result.date_from}`:'',result.date_to?`to-${result.date_to}`:''].filter(Boolean),filename=scope.length?`${parts[0]}-${scope.join('-')}.${parts.slice(1).join('.')}`:file;const a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 
 const EXPORT_FILTER_IDS=['teacherExportLevel','teacherExportRoom','teacherExportStudentId','teacherExportType','teacherExportDateFrom','teacherExportDateTo'];
 let exportPreview=null,exportSelection=new Set(),exportSearchVersion=0,exportSearchBusy=false;
@@ -116,8 +117,7 @@ function downloadSelectedTeacherExport(){
   if(!exportPreviewMatches()){invalidateExportPreview();exportMessage('กรุณากดค้นหาผลงานนักเรียนก่อนดาวน์โหลด');return}
   const result=exportPreview.result,rows=result.rows.filter((_,index)=>exportSelection.has(index));
   if(!rows.length){exportMessage('กรุณาติ๊กเลือกอย่างน้อย 1 รายการ');return}
-  downloadTeacherCsv({...result,rows});
-  exportMessage('ดาวน์โหลดแล้ว '+rows.length+' รายการ · รหัส '+result.student_id);
+  try{downloadTeacherCsv({...result,rows});exportMessage('ดาวน์โหลดแล้ว '+rows.length+' รายการ · รหัส '+result.student_id)}catch(e){exportMessage(e.message)}
 }
 EXPORT_FILTER_IDS.forEach(id=>{
   const el=$(id);

@@ -41,7 +41,13 @@ const EXPORT_HEADERS = {
   course:['citizen_id','title','first_name','last_name','course_name','course_level','description','issue_date','expired_date','score','year','category','level','hours','fee']
 };
 
-const LEVELS = ['', 'school', 'district', 'regional', 'national', 'international'];
+const LEVELS = ['', 'school', 'regional', 'national', 'international'];
+function exportLevel_(value) {
+  const raw = String(value == null ? '' : value).trim().toLowerCase();
+  const level = raw === 'district' ? 'regional' : raw;
+  if (!LEVELS.includes(level)) throw new Error('ค่า level ไม่รองรับ: ' + raw + ' กรุณาแก้ระดับผลงานก่อนส่งออก');
+  return level;
+}
 const ATT_HEADERS = ['attachment_id','entry_id','citizen_id','student_id','class_room','type','file_id','file_name','mime_type','drive_url','created_at'];
 const REVIEW_HEADERS = ['review_id','entry_id','citizen_id','student_id','type','feedback','due_date','status','created_at','updated_at','resubmitted_at','request_id'];
 
@@ -515,7 +521,7 @@ function mustType_(type) {
 
 function validate_(type, p) {
   if (!String(p.year || '').trim()) throw new Error('กรุณาระบุปีการศึกษา');
-  if (p.level && !LEVELS.includes(String(p.level))) throw new Error('ระดับข้อมูลไม่ถูกต้อง');
+  if (!LEVELS.includes(p.level == null ? '' : String(p.level))) throw new Error('ระดับข้อมูลไม่ถูกต้อง');
   if (type === 'activity' && (!p.program_title || !p.exp_name || !p.date)) throw new Error('กรุณากรอกชื่อกิจกรรม บทบาท และวันที่เริ่ม');
   if (type === 'prize' && (!p.program_title || !p.prize_name || !p.date)) throw new Error('กรุณากรอกชื่อการแข่งขัน รางวัล และวันที่');
   if (type === 'project' && (!p.project_title || !p.project_type || !p.date)) throw new Error('กรุณากรอกชื่อโครงงาน ประเภท และวันที่เริ่ม');
@@ -756,7 +762,7 @@ function teacherExportResponse_(teacherToken, grade, type, room, dateFrom, dateT
       const recordDate = teacherDateKey_(record[dateHeader]);
       if (dateFrom && (!recordDate || recordDate < dateFrom)) return;
       if (dateTo && (!recordDate || recordDate > dateTo)) return;
-      rows.push(headers.map(header => record[header] || ''));
+      rows.push(headers.map(header => header === 'level' ? exportLevel_(record[header]) : record[header] || ''));
     });
   }
 
@@ -1042,7 +1048,7 @@ function setupSheets_() {
 
     const levelColumn = cfg.headers.indexOf('level') + 1;
     if (levelColumn > 0) {
-      const rule = SpreadsheetApp.newDataValidation().requireValueInList(['school','district','regional','national','international'], true).setAllowInvalid(false).build();
+      const rule = SpreadsheetApp.newDataValidation().requireValueInList(['school','regional','national','international'], true).setAllowInvalid(false).build();
       sh.getRange(2, levelColumn, Math.max(sh.getMaxRows() - 1, 1), 1).setDataValidation(rule);
     }
   });
@@ -1316,3 +1322,4 @@ function postMessageOutput_(obj) {
 function safeError_(e) {
   return e && e.message ? String(e.message) : 'เกิดข้อผิดพลาดของระบบ';
 }
+
