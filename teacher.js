@@ -19,7 +19,7 @@ function toast(msg){const e=$('toast');if(!e)return;e.textContent=msg;e.classLis
 
 // Teacher dashboard can read several Sheets. Allow up to 90 seconds on slow first load.
 function postTeacher(action,payload={}){return new Promise((resolve,reject)=>{const api=(window.TCAS_CONFIG&&window.TCAS_CONFIG.apiUrl)||localStorage.getItem('tcas_api_url')||'';if(!api){reject(new Error('ไม่พบการเชื่อมต่อฐานข้อมูล'));return}const token='t_'+Date.now()+'_'+Math.random().toString(36).slice(2);const form=$('postForm'),frame=$('postFrame');if(!form||!frame){reject(new Error('ไม่พบฟอร์มเชื่อมต่อ'));return}let timer;const handler=e=>{if(!e.data||e.data.source!=='tcas-apps-script'||e.data.token!==token)return;window.removeEventListener('message',handler);clearTimeout(timer);e.data.ok?resolve(e.data.result):reject(new Error(e.data.message||'เกิดข้อผิดพลาด'))};window.addEventListener('message',handler);form.action=api;form.elements.action.value=action;form.elements.payload.value=JSON.stringify({...payload,_token:token});form.elements.origin.value=location.origin;timer=setTimeout(()=>{window.removeEventListener('message',handler);reject(new Error('เชื่อมต่อ Backend ไม่สำเร็จ กรุณาตรวจ Web App URL, ALLOWED_ORIGIN และการ Deploy เวอร์ชันล่าสุด'))},90000);form.submit()})}
-function handleTeacherSessionError(error){const message=error&&error.message?error.message:'เกิดข้อผิดพลาด';if(!/(?:สิทธิ์|เซสชัน)ครูหมดอายุ/.test(message))return false;teacherToken='';data=null;$('teacherCode').value='';$('teacherLoginError').textContent='เซสชันครูหมดอายุแล้ว กรุณาเข้าสู่ระบบใหม่';$('teacherLoginError').classList.remove('hidden');showTeacher('teacherLoginView');return true}
+function handleTeacherSessionError(error){const message=error&&error.message?error.message:'เกิดข้อผิดพลาด';if(!/(?:สิทธิ์|เซสชัน)ครูหมดอายุ/.test(message))return false;teacherToken='';data=null;invalidateExportPreview();$('teacherCode').value='';$('teacherLoginError').textContent='เซสชันครูหมดอายุแล้ว กรุณาเข้าสู่ระบบใหม่';$('teacherLoginError').classList.remove('hidden');showTeacher('teacherLoginView');return true}
 function countsOf(list){const c={total:list.length,submitted:0,notSubmitted:0,records:0};list.forEach(s=>{const n=Number(s.total_records||0);c.records+=n;n>0?c.submitted++:c.notSubmitted++});return c}
 function filteredStudents(){if(!data)return[];return data.students.filter(s=>{if(selectedLevel!=='all'&&gradeOf(s.class_room)!==selectedLevel)return false;if(selectedRoom!=='all'&&s.class_room!==selectedRoom)return false;const submitted=Number(s.total_records||0)>0,review=s.review_counts||{};if(statusFilter==='sent'&&!submitted)return false;if(statusFilter==='none'&&submitted)return false;if(statusFilter==='pending'&&Number(review.pending||0)<1)return false;if(statusFilter==='resubmitted'&&Number(review.resubmitted||0)<1)return false;if(statusFilter==='needs_revision'&&Number(review.needs_revision||0)<1)return false;if(statusFilter==='approved'&&(Number(review.approved||0)<1||Number(review.pending||0)>0||Number(review.needs_revision||0)>0||Number(review.resubmitted||0)>0))return false;if(typeFilter!=='all'&&Number((s.counts||{})[typeFilter]||0)<1)return false;const q=searchText.trim().toLowerCase();if(q){const hay=`${s.student_id} ${s.title||''}${s.first_name||''} ${s.last_name||''}`.toLowerCase();if(!hay.includes(q))return false}return true})}
 function levelStudents(){if(!data)return[];return selectedLevel==='all'?data.students:data.students.filter(s=>gradeOf(s.class_room)===selectedLevel)}
@@ -31,7 +31,7 @@ function renderLevelTabs(){const wrap=$('teacherLevelTabs');if(!wrap)return;cons
 function renderRooms(){const wrap=$('teacherRoomGrid');if(!wrap||!data)return;const list=levelStudents(),all=countsOf(list),rooms=computeRooms(list);let html=`<button class="room-card ${selectedRoom==='all'?'active':''}" data-room="all"><div class="room-name">ทุกห้อง</div><div class="room-meta">${all.submitted}/${all.total} คนส่งแล้ว · ${all.records} รายการ</div></button>`;html+=rooms.map(r=>`<button class="room-card ${selectedRoom===r.class_room?'active':''}" data-room="${esc(r.class_room)}"><div class="room-name">${esc(r.class_room)}</div><div class="room-meta">${r.submitted}/${r.total} คนส่งแล้ว · ยังไม่ส่ง ${r.not_submitted} คน<br>${r.records} รายการ</div></button>`).join('');wrap.innerHTML=html;wrap.querySelectorAll('[data-room]').forEach(b=>b.onclick=()=>{selectedRoom=b.dataset.room;if($('teacherExportRoom'))$('teacherExportRoom').value=selectedRoom;renderAll()})}
 function studentReviewStatus(s){const r=s.review_counts||{};if(!Number(s.total_records||0))return{label:'ยังไม่ส่ง',cls:'status-none'};if(Number(r.resubmitted||0)>0)return{label:`ส่งแก้ไข ${Number(r.resubmitted)} รายการ`,cls:'status-resubmitted'};if(Number(r.pending||0)>0)return{label:`รอตรวจ ${Number(r.pending)} รายการ`,cls:'status-pending'};if(Number(r.needs_revision||0)>0)return{label:`รอแก้ไข ${Number(r.needs_revision)} รายการ`,cls:'status-revision'};return{label:'✓ ตรวจครบแล้ว',cls:'status-sent'}}
 function renderStudents(){const list=filteredStudents(),tbody=$('teacherStudentRows');$('teacherResultCount').textContent=`${list.length} คน`;if(!list.length){tbody.innerHTML='<tr><td colspan="5"><div class="teacher-empty">ไม่พบนักเรียนตามเงื่อนไขที่เลือก</div></td></tr>';return}tbody.innerHTML=list.map(s=>{const c=s.counts||{},sent=Number(s.total_records||0)>0,state=studentReviewStatus(s);return `<tr><td><div class="student-main"><strong>${esc(name(s))}</strong><span>รหัส ${esc(s.student_id)} · ${esc(s.class_room||'-')}</span></div></td><td><span class="status-pill ${state.cls}">${esc(state.label)}</span></td><td><strong>${Number(s.total_records||0)}</strong> รายการ</td><td><div class="record-badges"><span class="record-badge">🏃 ${Number(c.activity||0)}</span><span class="record-badge">🏆 ${Number(c.prize||0)}</span><span class="record-badge">💡 ${Number(c.project||0)}</span><span class="record-badge">📜 ${Number(c.course||0)}</span></div></td><td><button class="btn btn-secondary teacher-detail-btn" data-student="${esc(s.student_id)}" ${sent?'':'disabled'}>ดูรายละเอียด</button></td></tr>`}).join('');tbody.querySelectorAll('.teacher-detail-btn:not([disabled])').forEach(b=>b.onclick=()=>openStudentDetail(b.dataset.student))}
-function renderAll(){renderLevelTabs();renderStats();renderRooms();renderStudents();renderExportRooms()}
+function renderAll(){const hadPreview=exportPreview||exportSearchBusy;invalidateExportPreview();if(hadPreview)exportMessage('ข้อมูลหรือตัวกรองเปลี่ยนแล้ว กรุณาค้นหาใหม่');renderLevelTabs();renderStats();renderRooms();renderStudents();renderExportRooms()}
 function refreshDashboardSummary(){renderStats();renderRooms();renderStudents()}
 async function openStudentDetail(studentId){loading(1);try{const res=await postTeacher('teacherStudent',{teacher_token:teacherToken,student_id:studentId});renderMultiDetail(res);showTeacher('teacherDetailView')}catch(e){if(!handleTeacherSessionError(e))toast(e.message)}finally{loading(0)}}
 function attachmentHtml(r){const a=Array.isArray(r.attachments)?r.attachments:[];if(!a.length)return'<div style="margin-top:12px;color:#7a8895;font-size:12px">📷 ยังไม่ได้แนบภาพหลักฐาน</div>';return `<div style="margin-top:14px;padding-top:13px;border-top:1px solid #e2e8ef"><strong>📷 ภาพหลักฐาน ${a.length} ภาพ</strong><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:9px">${a.map((x,i)=>`<a href="${esc(x.drive_url)}" target="_blank" rel="noopener" class="btn btn-secondary" style="padding:8px 11px;font-size:12px">เปิดภาพ ${i+1}</a>`).join('')}</div></div>`}
@@ -46,7 +46,100 @@ async function saveReview(entryId,decision,button){if(!activeStudentDetail)retur
 function csvCell(value){let text=String(value??'');if(/^[=+\-@]/.test(text))text="'"+text;return '"'+text.replace(/"/g,'""')+'"'}
 function exportFilePart(value){return String(value||'').replace('ม.','M').replace(/[\\/:*?"<>|\s]+/g,'-').replace(/^-+|-+$/g,'')}
 function downloadTeacherCsv(result){const rows=[result.headers,...result.rows],csv='\uFEFF'+rows.map(row=>row.map((cell,index)=>csvCell(cell,result.headers[index])).join(',')).join('\r\n'),blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),file=(TYPES[result.type]||{}).file||`${result.type}.csv`,parts=file.split('.'),scope=[result.grade==='all'?'':exportFilePart(result.grade),result.room==='all'?'':exportFilePart(result.room),result.date_from?`from-${result.date_from}`:'',result.date_to?`to-${result.date_to}`:''].filter(Boolean),filename=scope.length?`${parts[0]}-${scope.join('-')}.${parts.slice(1).join('.')}`:file;const a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-async function exportTeacherData(){if(!teacherToken)return;const grade=$('teacherExportLevel')?.value||'all',room=$('teacherExportRoom')?.value||'all',type=$('teacherExportType')?.value||'activity',dateFrom=$('teacherExportDateFrom')?.value||'',dateTo=$('teacherExportDateTo')?.value||'',studentId=$('teacherExportStudentId')?.value.trim()||'',button=$('teacherExportBtn'),status=$('teacherExportStatus');if(studentId&&!/^\d{1,20}$/.test(studentId)){if(status)status.textContent='รหัสนักเรียนต้องเป็นตัวเลขไม่เกิน 20 หลัก';toast('กรุณาตรวจสอบรหัสนักเรียน');return}if(dateFrom&&dateTo&&dateFrom>dateTo){status.textContent='วันที่เริ่มต้นต้องไม่เกินวันที่สิ้นสุด';toast('กรุณาตรวจสอบช่วงวันที่');return}button.disabled=true;if(status)status.textContent='กำลังเตรียมไฟล์ กรุณารอสักครู่...';loading(1);try{const result=await postTeacher('teacherExport',{teacher_token:teacherToken,grade:grade,room:room,type:type,date_from:dateFrom,date_to:dateTo,student_id:studentId});if(result.room!==room||result.date_from!==dateFrom||result.date_to!==dateTo)throw new Error('Backend ยังไม่รองรับตัวกรองห้องและช่วงวันที่ กรุณา Deploy Code.gs เวอร์ชันล่าสุด');if(studentId&&result.student_id!==studentId)throw new Error('Backend ยังไม่รองรับส่งออกรายบุคคล กรุณา Deploy Code.gs เวอร์ชันล่าสุด');if(!result.rows||!result.rows.length){if(status)status.textContent='ไม่พบข้อมูลตามรหัสนักเรียน ชั้น ห้อง ประเภท และช่วงวันที่ที่เลือก';toast('ไม่พบข้อมูลสำหรับส่งออก');return}downloadTeacherCsv(result);if(status)status.textContent=`ดาวน์โหลดแล้ว ${result.rows.length} รายการ${studentId?' · รหัส '+studentId:''} · สร้างเมื่อ ${result.generated_at}`;toast(`ดาวน์โหลดข้อมูล ${result.rows.length} รายการแล้ว`)}catch(e){if(status)status.textContent=e.message;if(!handleTeacherSessionError(e))toast(e.message)}finally{button.disabled=false;loading(0)}}
+
+const EXPORT_FILTER_IDS=['teacherExportLevel','teacherExportRoom','teacherExportStudentId','teacherExportType','teacherExportDateFrom','teacherExportDateTo'];
+let exportPreview=null,exportSelection=new Set(),exportSearchVersion=0,exportSearchBusy=false;
+function exportFilters(){
+  return {grade:$('teacherExportLevel')?.value||'all',room:$('teacherExportRoom')?.value||'all',student_id:$('teacherExportStudentId')?.value.trim()||'',type:$('teacherExportType')?.value||'activity',date_from:$('teacherExportDateFrom')?.value||'',date_to:$('teacherExportDateTo')?.value||''};
+}
+function exportFilterKey(filters=exportFilters()){return JSON.stringify(filters)}
+function exportMessage(message){if($('teacherExportStatus'))$('teacherExportStatus').textContent=message}
+function validateExportFilters(filters,requireStudent=false){
+  if(requireStudent&&!filters.student_id)throw new Error('กรุณากรอกรหัสนักเรียนก่อนค้นหา');
+  if(filters.student_id&&!/^\d{1,20}$/.test(filters.student_id))throw new Error('รหัสนักเรียนต้องเป็นตัวเลขไม่เกิน 20 หลัก');
+  if(filters.date_from&&filters.date_to&&filters.date_from>filters.date_to)throw new Error('วันที่เริ่มต้นต้องไม่เกินวันที่สิ้นสุด');
+}
+function updateExportSelection(){
+  const count=exportSelection.size,total=exportPreview?.result.rows.length||0;
+  const all=$('teacherExportSelectAll');
+  if(all){all.checked=total>0&&count===total;all.indeterminate=count>0&&count<total;all.disabled=!total}
+  if($('teacherExportSelectionCount'))$('teacherExportSelectionCount').textContent='เลือกแล้ว '+count+' จาก '+total+' รายการ';
+  if($('teacherExportBtn')){
+    $('teacherExportBtn').disabled=!!exportFilters().student_id&&(!exportPreview||!count);
+    $('teacherExportBtn').textContent=exportFilters().student_id?'⬇ ดาวน์โหลด CSV ที่เลือก ('+count+')':'⬇ ดาวน์โหลด CSV';
+  }
+}
+function invalidateExportPreview(){
+  exportSearchVersion++;exportPreview=null;exportSelection.clear();
+  if($('teacherExportResults'))$('teacherExportResults').innerHTML='';
+  if($('teacherExportStudentSummary'))$('teacherExportStudentSummary').textContent='';
+  $('teacherExportPreview')?.classList.add('hidden');
+  updateExportSelection();
+}
+function exportPreviewMatches(){
+  return exportPreview&&exportPreview.key===exportFilterKey();
+}
+function renderExportPreview(){
+  const result=exportPreview.result,headers=result.headers;
+  const cell=(row,key)=>row[headers.indexOf(key)]||'';
+  const titleKey=result.type==='project'?'project_title':result.type==='course'?'course_name':'program_title';
+  const dateKey=result.type==='course'?'issue_date':'date';
+  $('teacherExportResults').innerHTML=result.rows.map((row,index)=>
+    '<label class="teacher-export-record"><input type="checkbox" data-export-row="'+index+'"><span><strong>'+esc(cell(row,titleKey)||'ไม่ระบุชื่อผลงาน')+'</strong><small>'+esc((TYPES[result.type]||{}).label||result.type)+' · '+esc(cell(row,dateKey)||'ไม่ระบุวันที่')+'</small></span></label>'
+  ).join('');
+  const row=result.rows[0];
+  $('teacherExportStudentSummary').textContent='รหัส '+result.student_id+(row?' · '+[cell(row,'title')+cell(row,'first_name'),cell(row,'last_name')].filter(Boolean).join(' '):'')+' · '+((TYPES[result.type]||{}).label||result.type);
+  $('teacherExportPreview').classList.remove('hidden');
+  updateExportSelection();
+}
+async function searchTeacherExport(){
+  if(!teacherToken||exportSearchBusy)return;
+  invalidateExportPreview();
+  const filters=exportFilters(),key=exportFilterKey(filters),version=exportSearchVersion;
+  try{validateExportFilters(filters,true)}catch(e){exportMessage(e.message);return}
+  const button=$('teacherExportSearchBtn');exportSearchBusy=true;if(button)button.disabled=true;
+  exportMessage('กำลังค้นหาผลงานนักเรียน...');
+  try{
+    const result=await postTeacher('teacherExport',{teacher_token:teacherToken,...filters});
+    if(version!==exportSearchVersion||key!==exportFilterKey()||!teacherToken)return;
+    if(['grade','room','type','student_id','date_from','date_to'].some(k=>result[k]!==filters[k]))throw new Error('Backend ยังไม่รองรับตัวกรองนี้ กรุณา Deploy Code.gs เวอร์ชันล่าสุด');
+    if(!Array.isArray(result.headers)||!Array.isArray(result.rows))throw new Error('รูปแบบข้อมูลส่งออกไม่ถูกต้อง');
+    exportPreview={key,result};renderExportPreview();
+    exportMessage(result.rows.length?'พบ '+result.rows.length+' รายการ · ติ๊กเลือกผลงานที่ต้องการดาวน์โหลด':'ไม่พบข้อมูลตามรหัสนักเรียน ชั้น ห้อง ประเภท และช่วงวันที่ที่เลือก');
+  }catch(e){
+    if(version!==exportSearchVersion||key!==exportFilterKey()||!teacherToken)return;
+    if(handleTeacherSessionError(e))return;
+    if(version===exportSearchVersion)exportMessage(e.message);
+  }finally{exportSearchBusy=false;if(button)button.disabled=false}
+}
+function downloadSelectedTeacherExport(){
+  if(!exportPreviewMatches()){invalidateExportPreview();exportMessage('กรุณากดค้นหาผลงานนักเรียนก่อนดาวน์โหลด');return}
+  const result=exportPreview.result,rows=result.rows.filter((_,index)=>exportSelection.has(index));
+  if(!rows.length){exportMessage('กรุณาติ๊กเลือกอย่างน้อย 1 รายการ');return}
+  downloadTeacherCsv({...result,rows});
+  exportMessage('ดาวน์โหลดแล้ว '+rows.length+' รายการ · รหัส '+result.student_id);
+}
+EXPORT_FILTER_IDS.forEach(id=>{
+  const el=$(id);
+  const invalidate=()=>{invalidateExportPreview();exportMessage(exportFilters().student_id?'กดค้นหาเพื่อแสดงผลงานตามตัวกรองที่เลือก':'เว้นรหัสนักเรียนว่างเพื่อดาวน์โหลดทุกคนตามตัวกรอง')};
+  el?.addEventListener('input',invalidate);el?.addEventListener('change',invalidate);
+});
+$('teacherExportSearchBtn')?.addEventListener('click',searchTeacherExport);
+$('teacherExportStudentId')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();searchTeacherExport()}});
+$('teacherExportResults')?.addEventListener('change',e=>{
+  const index=Number(e.target.dataset.exportRow);
+  if(!exportPreviewMatches()||e.target.dataset.exportRow===undefined||!Number.isInteger(index)||index<0||index>=exportPreview.result.rows.length)return;
+  e.target.checked?exportSelection.add(index):exportSelection.delete(index);updateExportSelection();
+});
+$('teacherExportSelectAll')?.addEventListener('change',e=>{
+  if(!exportPreviewMatches())return;
+  exportSelection.clear();
+  if(e.target.checked)exportPreview.result.rows.forEach((_,index)=>exportSelection.add(index));
+  $('teacherExportResults').querySelectorAll('[data-export-row]').forEach(box=>{box.checked=e.target.checked});
+  updateExportSelection();
+});
+
+async function exportTeacherData(){if(!teacherToken)return;if(exportFilters().student_id){downloadSelectedTeacherExport();return}const grade=$('teacherExportLevel')?.value||'all',room=$('teacherExportRoom')?.value||'all',type=$('teacherExportType')?.value||'activity',dateFrom=$('teacherExportDateFrom')?.value||'',dateTo=$('teacherExportDateTo')?.value||'',studentId=$('teacherExportStudentId')?.value.trim()||'',button=$('teacherExportBtn'),status=$('teacherExportStatus');if(studentId&&!/^\d{1,20}$/.test(studentId)){if(status)status.textContent='รหัสนักเรียนต้องเป็นตัวเลขไม่เกิน 20 หลัก';toast('กรุณาตรวจสอบรหัสนักเรียน');return}if(dateFrom&&dateTo&&dateFrom>dateTo){status.textContent='วันที่เริ่มต้นต้องไม่เกินวันที่สิ้นสุด';toast('กรุณาตรวจสอบช่วงวันที่');return}button.disabled=true;if(status)status.textContent='กำลังเตรียมไฟล์ กรุณารอสักครู่...';loading(1);try{const result=await postTeacher('teacherExport',{teacher_token:teacherToken,grade:grade,room:room,type:type,date_from:dateFrom,date_to:dateTo,student_id:studentId});if(result.room!==room||result.date_from!==dateFrom||result.date_to!==dateTo)throw new Error('Backend ยังไม่รองรับตัวกรองห้องและช่วงวันที่ กรุณา Deploy Code.gs เวอร์ชันล่าสุด');if(studentId&&result.student_id!==studentId)throw new Error('Backend ยังไม่รองรับส่งออกรายบุคคล กรุณา Deploy Code.gs เวอร์ชันล่าสุด');if(!result.rows||!result.rows.length){if(status)status.textContent='ไม่พบข้อมูลตามรหัสนักเรียน ชั้น ห้อง ประเภท และช่วงวันที่ที่เลือก';toast('ไม่พบข้อมูลสำหรับส่งออก');return}downloadTeacherCsv(result);if(status)status.textContent=`ดาวน์โหลดแล้ว ${result.rows.length} รายการ${studentId?' · รหัส '+studentId:''} · สร้างเมื่อ ${result.generated_at}`;toast(`ดาวน์โหลดข้อมูล ${result.rows.length} รายการแล้ว`)}catch(e){if(status)status.textContent=e.message;if(!handleTeacherSessionError(e))toast(e.message)}finally{button.disabled=false;loading(0)}}
 
 $('teacherEntryBtn')?.addEventListener('click',()=>{teacherToken='';$('teacherCode').value='';$('teacherLoginError').classList.add('hidden');showTeacher('teacherLoginView')});
 $('teacherBackStudentBtn')?.addEventListener('click',showStudentLogin);
@@ -75,7 +168,7 @@ $('teacherLoginForm')?.addEventListener('submit',async e=>{
 });
 
 $('teacherRefreshBtn')?.addEventListener('click',async()=>{if(!teacherToken)return;loading(1);try{data=await postTeacher('teacherDashboard',{teacher_token:teacherToken,force_refresh:'1'});renderAll();toast('อัปเดตข้อมูลแล้ว')}catch(e){if(!handleTeacherSessionError(e))toast(e.message)}finally{loading(0)}});
-$('teacherLogoutBtn')?.addEventListener('click',async()=>{try{if(teacherToken)await postTeacher('teacherLogout',{teacher_token:teacherToken})}catch(_){ }teacherToken='';data=null;showStudentLogin()});
+$('teacherLogoutBtn')?.addEventListener('click',async()=>{try{if(teacherToken)await postTeacher('teacherLogout',{teacher_token:teacherToken})}catch(_){ }teacherToken='';data=null;invalidateExportPreview();showStudentLogin()});
 $('teacherSearch')?.addEventListener('input',e=>{searchText=e.target.value;renderStudents()});
 $('teacherStatus')?.addEventListener('change',e=>{statusFilter=e.target.value;renderStudents()});
 $('teacherType')?.addEventListener('change',e=>{typeFilter=e.target.value;renderStudents()});
@@ -85,4 +178,5 @@ $('teacherDetailBackBtn')?.addEventListener('click',()=>showTeacher('teacherDash
 
 if(!document.querySelector('script[data-evidence]')){const s=document.createElement('script');s.src='attachments.js?v=20260826-v31';s.dataset.evidence='1';document.body.appendChild(s)}
 })();
+
 
