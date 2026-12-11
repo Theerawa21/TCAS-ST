@@ -316,3 +316,7 @@ textarea{resize:vertical;min-height:118px;line-height:1.6}
 }
 .record.has-review{align-items:flex-start;border-color:#e7bf82}.student-review{margin-top:10px;padding:11px 12px;border-radius:12px;background:#fff6e5;border:1px solid #efcb90;color:#74430d}.student-review.is-resubmitted{background:#eef7fd;border-color:#a9cfe5;color:#1f628d}.student-review.is-approved{background:#edf9f4;border-color:#a9ddcb;color:#14684e}.student-review-head{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:12px}.student-review-head span{font-size:11px;font-weight:700}.student-review-message{font-size:13px;line-height:1.55;white-space:pre-wrap;margin-top:7px}.student-review-time{font-size:11px;opacity:.8;margin-top:6px}.student-review-form{margin:0 0 14px;padding:14px}@media(max-width:640px){.record.has-review{grid-template-columns:auto 1fr}.record.has-review .record-actions{grid-column:1/-1;width:100%}.record.has-review .record-actions .mini{flex:1}.student-review-head{align-items:flex-start;flex-direction:column;gap:3px}}
 
+
+
+.field .single-day-option{display:flex;align-items:center;gap:10px;cursor:pointer}
+.field .single-day-option input{width:18px;height:18px;flex:none;margin:0;accent-color:#2369a6}
