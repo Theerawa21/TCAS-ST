@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=20260826-v26">
-  <link rel="stylesheet" href="teacher.css?v=20260826-v31">
+  <link rel="stylesheet" href="teacher.css?v=20261211-export-selection">
 </head>
 <body>
 <header class="topbar">
@@ -80,11 +80,16 @@
       <div class="teacher-export-controls">
         <label><span>ระดับชั้น</span><select id="teacherExportLevel"><option value="all">ทุกระดับชั้น</option><option value="ม.4">ม.4</option><option value="ม.5">ม.5</option><option value="ม.6">ม.6</option></select></label>
         <label><span>ห้องเรียน</span><select id="teacherExportRoom"><option value="all">ทุกห้อง</option></select></label>
-        <label><span>รหัสนักเรียน (รายบุคคล)</span><input id="teacherExportStudentId" type="text" inputmode="numeric" maxlength="20" placeholder="เว้นว่างเพื่อดึงทุกคน"></label>
+        <div class="teacher-export-student-search"><label for="teacherExportStudentId">รหัสนักเรียน (รายบุคคล)</label><div><input id="teacherExportStudentId" type="text" inputmode="numeric" maxlength="20" placeholder="เว้นว่างเพื่อดึงทุกคน"><button id="teacherExportSearchBtn" class="btn btn-secondary" type="button">ค้นหา</button></div></div>
         <label><span>ประเภทข้อมูล</span><select id="teacherExportType"><option value="activity">กิจกรรม (activities.csv)</option><option value="prize">รางวัล (prizes.csv)</option><option value="project">โครงงาน (projects.csv)</option><option value="course">หลักสูตร (certs-courses.csv)</option></select></label>
         <label><span>ตั้งแต่วันที่</span><input id="teacherExportDateFrom" type="date"></label>
         <label><span>ถึงวันที่</span><input id="teacherExportDateTo" type="date"></label>
         <button id="teacherExportBtn" class="btn btn-primary" type="button">⬇ ดาวน์โหลด CSV</button>
+      </div>
+      <div id="teacherExportPreview" class="teacher-export-preview hidden">
+        <strong id="teacherExportStudentSummary"></strong>
+        <div class="teacher-export-selection-bar"><label><input id="teacherExportSelectAll" type="checkbox"> เลือกทั้งหมด</label><span id="teacherExportSelectionCount" aria-live="polite"></span></div>
+        <div id="teacherExportResults" class="teacher-export-results" role="group" aria-label="เลือกผลงานสำหรับส่งออก CSV"></div>
       </div>
       <div id="teacherExportStatus" class="teacher-export-status" aria-live="polite">ช่วงวันที่อ้างอิงวันที่เริ่มผลงาน หรือวันที่ออกใบรับรอง · ไฟล์มีข้อมูลเลขบัตรประชาชน กรุณาเก็บรักษาอย่างเหมาะสม</div>
     </div>
@@ -142,7 +147,8 @@ window.TCAS_CONFIG = {
 };
 </script>
 <script src="app.js?v=20260826-v31"></script>
-<script src="teacher.js?v=20260826-v32"></script>
+<script src="teacher.js?v=20261211-export-selection"></script>
 </body>
 </html>
+
 
